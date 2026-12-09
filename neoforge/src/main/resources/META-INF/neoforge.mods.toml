@@ -12,7 +12,7 @@ authors = "Rakambda"
 [[dependencies.fallingtree]]
 modId="neoforge"
 type="required"
-versionRange="[26.3.0.0,)"
+versionRange="[26.4.0.0,)"
 ordering="NONE"
 side="BOTH"
 [[dependencies.fallingtree]]
