@@ -34,8 +34,6 @@ tasks {
 }
 
 loom {
-    val modId: String by project
-
     splitEnvironmentSourceSets()
 
     mods {
@@ -43,10 +41,6 @@ loom {
             sourceSet(sourceSets["main"])
             sourceSet(sourceSets["client"])
         }
-    }
-
-    mixin {
-        defaultRefmapName.set("fabric.${modId}.refmap.json")
     }
 
     runs {
