@@ -1,0 +1,37 @@
+name: Publish datapack
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Datapack version, e.g. 26.3.0-1'
+        required: true
+      game-versions:
+        description: 'Comma separated Minecraft versions, e.g. 26.1,26.1.1,26.1.2'
+        required: true
+      changelog:
+        description: 'Changelog (markdown)'
+        required: true
+        default: 'Add Minecraft support'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: RakambdaOrg/rakambda-github-workflows/.github/workflows/minecraft-datapack-publish.yml@main
+    with:
+      version: ${{ inputs.version }}
+      game-versions: ${{ inputs.game-versions }}
+      changelog: ${{ inputs.changelog }}
+      name-prefix: FallingTree Enchantments
+      modrinth-project-id: WU1pzBOj
+      modrinth-dependency-project-id: Fb4jn8m6
+      curseforge-project-id: '1037547'
+      curseforge-project-slug: fallingtree-enchantments
+      curseforge-dependency-slug: falling-tree
+      modrinth-environment: MinecraftModrinth
+      curseforge-environment: MinecraftCurseforge
+    secrets:
+      modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+      curseforge-token: ${{ secrets.CURSEFORGE_API_KEY }}
