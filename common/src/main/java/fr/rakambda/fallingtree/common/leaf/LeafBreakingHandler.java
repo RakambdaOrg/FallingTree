@@ -29,14 +29,17 @@ public class LeafBreakingHandler{
 			}
 			
 			var level = leafBreakingSchedule.getLevel();
-			var chunk = level.getChunk(leafBreakingSchedule.getBlockPos());
-			var chunkPos = chunk.getPos();
+			var blockPos = leafBreakingSchedule.getBlockPos();
 			
-			if(level.hasChunk(chunkPos.getX(), chunkPos.getZ())){
-				var state = level.getBlockState(leafBreakingSchedule.getBlockPos());
-				state.tick(level, leafBreakingSchedule.getBlockPos(), level.getRandom());
-				if(state.isRandomlyTicking()){
-					state.randomTick(level, leafBreakingSchedule.getBlockPos(), level.getRandom());
+			//Never load/generate a chunk from here: only act on chunks that are already loaded.
+			if(hasLoadedChunk(level, blockPos)){
+				var state = level.getBlockState(blockPos);
+				//The block may have been replaced since the schedule was created, don't tick unrelated blocks.
+				if(mod.isLeafBlock(state.getBlock())){
+					state.tick(level, blockPos, level.getRandom());
+					if(state.isRandomlyTicking()){
+						state.randomTick(level, blockPos, level.getRandom());
+					}
 				}
 			}
 			
@@ -59,15 +62,17 @@ public class LeafBreakingHandler{
 		
 		for(var direction : directions){
 			var neighborPos = eventPos.relative(direction);
-			var chunk = level.getChunk(neighborPos);
-			var chunkPos = chunk.getPos();
-			if(level.hasChunk(chunkPos.getX(), chunkPos.getZ())){
+			if(hasLoadedChunk(level, neighborPos)){
 				var neighborState = level.getBlockState(neighborPos);
 				if(mod.isLeafBlock(neighborState.getBlock())){
 					addSchedule(new LeafBreakingSchedule(level, neighborPos, 4));
 				}
 			}
 		}
+	}
+	
+	private boolean hasLoadedChunk(@NonNull IServerLevel level, @NonNull IBlockPos pos){
+		return level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
 	}
 	
 	public void addSchedule(@NonNull LeafBreakingSchedule schedule){
