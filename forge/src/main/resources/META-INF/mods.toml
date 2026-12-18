@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[67,)"
+loaderVersion = "[68,)"
 issueTrackerURL = "https://github.com/${repoUser}/${repoName}/issues"
 license = "LGPL-3.0"
 
@@ -15,7 +15,7 @@ authors = "Rakambda"
 [[dependencies.fallingtree]]
 modId = "forge"
 mandatory = true
-versionRange = "[67,)"
+versionRange = "[68,)"
 ordering = "NONE"
 side = "BOTH"
 [[dependencies.fallingtree]]
