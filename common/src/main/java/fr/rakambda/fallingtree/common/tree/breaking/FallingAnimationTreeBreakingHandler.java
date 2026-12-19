@@ -5,6 +5,7 @@ import fr.rakambda.fallingtree.common.tree.AbortedResult;
 import fr.rakambda.fallingtree.common.tree.IBreakAttemptResult;
 import fr.rakambda.fallingtree.common.tree.SuccessResult;
 import fr.rakambda.fallingtree.common.tree.Tree;
+import fr.rakambda.fallingtree.common.tree.TreePart;
 import fr.rakambda.fallingtree.common.tree.TreePartType;
 import fr.rakambda.fallingtree.common.wrapper.IBlockPos;
 import fr.rakambda.fallingtree.common.wrapper.IPlayer;
@@ -13,6 +14,8 @@ import fr.rakambda.fallingtree.common.wrapper.IServerLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.jspecify.annotations.NonNull;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -87,8 +90,9 @@ public class FallingAnimationTreeBreakingHandler implements ITreeBreakingHandler
 		var lootHandler = new LootHandler(wantToBreakCount, mod.getConfiguration().getTrees().getTrunkLootPercentage());
 		var brokenCount = 0;
 		var breakablePartsLeft = wantToBreakCount;
-		var breakableParts = tree.getPartsStream().sorted(mod.getConfiguration().getTrees().getBreakOrder().getComparator()).toList();
-		for(var part : breakableParts){
+		var orderedParts = tree.getPartsStream().sorted(mod.getConfiguration().getTrees().getBreakOrder().getComparator()).toList();
+		var partsToFall = new ArrayList<TreePart>();
+		for(var part : orderedParts){
 			if(part.treePartType().isBreakable()){
 				if(breakablePartsLeft == 0){
 					break;
@@ -98,7 +102,13 @@ public class FallingAnimationTreeBreakingHandler implements ITreeBreakingHandler
 			else if(part.treePartType() != TreePartType.LOG_START || breakablePartsLeft == 0){
 				continue;
 			}
-			
+			partsToFall.add(part);
+		}
+
+		// The break order only chooses which parts are broken. Falling blocks are spawned from the top down: they tick in spawn order, so a lower one spawned first
+		// would land right away (e.g. the bottom log on the ground) and every block above would land on it, standing the tree back up where it was.
+		partsToFall.sort(Comparator.comparingInt((TreePart part) -> part.blockPos().getY()).reversed());
+		for(var part : partsToFall){
 			var logBlockPos = part.blockPos();
 			var logState = level.getBlockState(logBlockPos);
 			
@@ -108,7 +118,9 @@ public class FallingAnimationTreeBreakingHandler implements ITreeBreakingHandler
 			
 			player.awardItemUsed(tool.getItem());
 			if(config.dropLogsAsItems && (!player.isCreative() || mod.getConfiguration().isLootInCreative())){
-				logState.getBlock().playerDestroy(level, player, logBlockPos, logState, level.getBlockEntity(logBlockPos), tool, !part.treePartType().isIncludeInTree() || lootHandler.breakNewTrunk());
+				// The hit log always drops, as it would in vanilla: it isn't part of the loot budget (counted from the breakable parts)
+				var dropLoot = !part.treePartType().isIncludeInTree() || part.treePartType() == TreePartType.LOG_START || lootHandler.breakNewTrunk();
+				logState.getBlock().playerDestroy(level, player, logBlockPos, logState, level.getBlockEntity(logBlockPos), tool, dropLoot);
 			}
 			
 			var random = level.getRandom();
