@@ -2,6 +2,7 @@ package fr.rakambda.fallingtree.gametest.scenario;
 
 import fr.rakambda.fallingtree.common.FallingTreeCommon;
 import fr.rakambda.fallingtree.common.config.enums.BreakMode;
+import fr.rakambda.fallingtree.common.config.enums.BreakOrder;
 import fr.rakambda.fallingtree.gametest.GameTestCase;
 import fr.rakambda.fallingtree.gametest.TestConfiguration;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -107,6 +108,12 @@ public final class BreakModeScenarios{
 		assertFallItem(helper, player);
 	}
 
+	@GameTestCase(maxTicks = 100)
+	public static void fallItemLowestFirst(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod){
+		var player = chopWithBreakMode(helper, mod, BreakMode.FALL_ITEM, BreakOrder.LOWEST_FIRST);
+		assertFallItem(helper, player);
+	}
+
 	private static void assertFallItem(@NonNull GameTestHelper helper, @NonNull ServerPlayer player){
 		assertDamage(helper, player, TREE_HEIGHT);
 		helper.succeedWhen(() -> {
@@ -122,11 +129,33 @@ public final class BreakModeScenarios{
 	 */
 	@GameTestCase(maxTicks = 100)
 	public static void fallBlock(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod){
-		var player = chopWithBreakMode(helper, mod, BreakMode.FALL_BLOCK);
+		assertFallBlockWithBreakOrder(helper, mod, BreakOrder.FURTHEST_FIRST);
+	}
+
+	/**
+	 * The break order only chooses which logs are broken: whatever it is, the trunk falls and doesn't stand back up where it was.
+	 */
+	@GameTestCase(maxTicks = 100)
+	public static void fallBlockClosestFirst(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod){
+		assertFallBlockWithBreakOrder(helper, mod, BreakOrder.CLOSEST_FIRST);
+	}
+
+	/**
+	 * The bottom log used to be turned into a falling block first: it landed back on the ground right away and every log above landed on it, so the trunk stood back up and
+	 * only the leaves fell.
+	 */
+	@GameTestCase(maxTicks = 100)
+	public static void fallBlockLowestFirst(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod){
+		assertFallBlockWithBreakOrder(helper, mod, BreakOrder.LOWEST_FIRST);
+	}
+
+	private static void assertFallBlockWithBreakOrder(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod, @NonNull BreakOrder breakOrder){
+		var player = chopWithBreakMode(helper, mod, BreakMode.FALL_BLOCK, breakOrder);
 		assertDamage(helper, player, TREE_HEIGHT);
 		helper.succeedWhen(() -> {
 			assertNoFallingBlocks(helper);
 			assertLogsLanded(helper);
+			assertTrunkFell(helper);
 			helper.assertValueEqual(countBlocks(helper, Blocks.OAK_LEAVES), 0, "oak leaves placed");
 		});
 	}
@@ -137,10 +166,21 @@ public final class BreakModeScenarios{
 	@GameTestCase(maxTicks = 100)
 	public static void fallAllBlock(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod){
 		var player = chopWithBreakMode(helper, mod, BreakMode.FALL_ALL_BLOCK);
+		assertFallAllBlock(helper, player);
+	}
+
+	@GameTestCase(maxTicks = 100)
+	public static void fallAllBlockLowestFirst(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod){
+		var player = chopWithBreakMode(helper, mod, BreakMode.FALL_ALL_BLOCK, BreakOrder.LOWEST_FIRST);
+		assertFallAllBlock(helper, player);
+	}
+
+	private static void assertFallAllBlock(@NonNull GameTestHelper helper, @NonNull ServerPlayer player){
 		assertDamage(helper, player, TREE_HEIGHT);
 		helper.succeedWhen(() -> {
 			assertNoFallingBlocks(helper);
 			assertLogsLanded(helper);
+			assertTrunkFell(helper);
 			var leaves = countBlocks(helper, Blocks.OAK_LEAVES) + countDroppedItems(helper, Items.OAK_LEAVES);
 			helper.assertValueEqual(leaves, 5, "oak leaves placed or dropped");
 			helper.assertTrue(countBlocks(helper, Blocks.OAK_LEAVES) > 0, "some oak leaves should have landed as blocks");
@@ -157,6 +197,20 @@ public final class BreakModeScenarios{
 		helper.assertTrue(logBlocks > 0, "some oak logs should have landed as blocks");
 	}
 
+	/**
+	 * The trunk didn't land back where it stood.
+	 */
+	private static void assertTrunkFell(@NonNull GameTestHelper helper){
+		var standingLogs = 0;
+		for(int i = 0; i < TREE_HEIGHT; i++){
+			if(helper.getBlockState(TREE_BASE.above(i)).is(Blocks.OAK_LOG)){
+				standingLogs++;
+			}
+		}
+		helper.assertTrue(standingLogs < TREE_HEIGHT, "the trunk should have fallen, but it stands back where it was");
+		helper.assertBlockNotPresent(Blocks.OAK_LOG, TREE_BASE.above(TREE_HEIGHT - 1));
+	}
+
 	@GameTestCase
 	public static void instantaneousIsDefault(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod){
 		var player = chopWithBreakMode(helper, mod, BreakMode.INSTANTANEOUS);
@@ -170,7 +224,15 @@ public final class BreakModeScenarios{
 
 	@NonNull
 	private static ServerPlayer chopWithBreakMode(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod, @NonNull BreakMode breakMode){
-		TestConfiguration.reset(mod, config -> config.getTrees().setBreakMode(breakMode));
+		return chopWithBreakMode(helper, mod, breakMode, BreakOrder.FURTHEST_FIRST);
+	}
+
+	@NonNull
+	private static ServerPlayer chopWithBreakMode(@NonNull GameTestHelper helper, @NonNull FallingTreeCommon<?> mod, @NonNull BreakMode breakMode, @NonNull BreakOrder breakOrder){
+		TestConfiguration.reset(mod, config -> {
+			config.getTrees().setBreakMode(breakMode);
+			config.getTrees().setBreakOrder(breakOrder);
+		});
 		placeDefaultTree(helper);
 		var player = createLumberjack(helper);
 		playerBreak(helper, player, TREE_BASE);
